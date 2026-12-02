@@ -27,12 +27,6 @@ def fetch_report(api_instance, pod: str) -> str:
     )
     return response
 
-def get_cvm_nodes(api_instance: CoreV1Api) -> V1NodeList:
-    return api_instance.list_node(
-        label_selector=NODE_SELECTOR,
-        watch=False
-    )
-
 def get_guest_attest_pods(api_instance: CoreV1Api) -> V1PodList:
     return api_instance.list_pod_for_all_namespaces(
         label_selector=POD_LABEL_SELECTOR,
@@ -41,7 +35,6 @@ def get_guest_attest_pods(api_instance: CoreV1Api) -> V1PodList:
 
 def main() -> None:
     api_instance = k8s_client()
-    cvm_nodes = get_cvm_nodes(api_instance)
     guest_attest_pods = get_guest_attest_pods(api_instance)
 
     for pod in guest_attest_pods.items:
