@@ -148,7 +148,7 @@ class TestVerificationApp:
 
         # Check that the error message agrees with the failure
         if not return_value:
-            assert len(caplog.records) is 1
+            assert len(caplog.records) == 1
             assert caplog.records[0].levelno is logging.WARNING
             assert error in caplog.records[0].getMessage()
 
