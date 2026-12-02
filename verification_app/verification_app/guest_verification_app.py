@@ -10,12 +10,15 @@ Space is left to add information to node.
 
 import argparse
 import json
+import logging
 import sys
 from typing import Any
 
 import jwt
 import yaml
 from regopy import Interpreter
+
+logger = logging.getLogger(__name__)
 
 
 def read_token_from_file(filename) -> str:
@@ -46,7 +49,7 @@ def verify_signature(token) -> bool:
         jwt.decode(token, key.key, algorithms=[algo])
     except jwt.exceptions.InvalidTokenError as e:
         # Catch the exception when the token cannot be verified
-        print(f"Warning, the token could not be verified for the following reason: {e}")
+        logger.warning("Warning, the token could not be verified for the following reason: %s", e)
         return False
     return True
 
@@ -139,6 +142,12 @@ def parse_args():
 
 
 def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s %(levelname)s %(filename)s %(funcName)s "%(message)s"',
+        datefmt="%Y-%m-%dT%H:%M:%S%z",
+    )
+
     args = parse_args()
     # Get the token
     token = ""
@@ -147,27 +156,27 @@ def main():
     elif args.file:
         token = read_token_from_file(args.file)
     else:
-        print("Please provide a JWT either from file (-f) or with a string (-s)")
+        logger.error("Please provide a JWT either from file (-f) or with a string (-s)")
         sys.exit(1)
 
     # Verify the token from signature
     if args.verify_signature and not verify_signature(token):
-        print("Token failed to verify. Exiting")
+        logger.info("Token failed to verify. Exiting")
         sys.exit(1)
 
     # Compare token to policy here.
     if args.policy:
         policies = read_policies_from_file(args.policy)
         if not check_policies(token, policies):
-            print("Token fails policies!")
+            logger.info("Token fails policies!")
             sys.exit(1)
 
     if args.rego_policy:
         interpreter = setup_interpeter(args.rego_policy)
         policy_results = get_rego_policy_result(token, interpreter)
         if not (policy_met(policy_results)):
-            print("Token fails policies with the following violations:")
-            print("\n".join(get_violations(policy_results)))
+            logger.info("Token fails policies with the following violations")
+            logger.info("\n".join(get_violations(policy_results)))
             sys.exit(1)
 
     # Then add to the node information?

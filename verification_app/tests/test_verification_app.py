@@ -1,4 +1,5 @@
 import copy
+import logging
 from unittest.mock import Mock
 
 import jwt
@@ -146,8 +147,10 @@ class TestVerificationApp:
         assert return_val == return_value
 
         # Check that the error message agrees with the failure
-        captured = capsys.readouterr()
-        assert error in captured.out
+        if not return_value:
+            assert len(caplog.records) is 1
+            assert caplog.records[0].levelno is logging.WARNING
+            assert error in caplog.records[0].getMessage()
 
         jwt.PyJWKClient.get_signing_key_from_jwt.assert_called_once()
 
