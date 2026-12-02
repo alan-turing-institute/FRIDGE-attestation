@@ -91,7 +91,7 @@ class KeyObject:
         )
         self.public_key = self.private_key.public_key()
 
-    def return_key(self, *args):
+    def return_key(self, *args):  # noqa: ARG002
         key = Mock()
         key.key = self.public_key
         return key
@@ -124,14 +124,14 @@ class TestVerificationApp:
     """
 
     @pytest.mark.parametrize(
-        "field_name, field_value, return_value, error",
+        ("field_name", "field_value", "return_value", "error"),
         [
             ("", "", True, ""),  # Good case
             ("exp", "1792090396", False, "Signature has expired"),  # out of date signature
             ("nbf", "2000000000", False, "token is not yet valid"),
         ],
     )
-    def test_verify_token(self, key_object, capsys, field_name, field_value, return_value, error):
+    def test_verify_token(self, key_object, caplog, field_name, field_value, return_value, error):
         ### Check that our tokens verify and fail as appropriate
 
         # Create the token payload using parametrised input
@@ -195,7 +195,7 @@ class TestVerificationApp:
         }
 
     @pytest.mark.parametrize(
-        "policy_file, expected_error",
+        ("policy_file", "expected_error"),
         [
             ("not_yaml.txt", TypeError),
             ("empty_file.yaml", TypeError),
@@ -210,7 +210,7 @@ class TestVerificationApp:
             guest_app.read_policies_from_file(policy_path)
 
     @pytest.mark.parametrize(
-        "policy_type, field_name, field_value, expect_pass",
+        ("policy_type", "field_name", "field_value", "expect_pass"),
         [
             ("", "", None, True),  # Use the default policy
             # Check two correct policies still pass
@@ -262,7 +262,7 @@ class TestVerificationApp:
             guest_app.check_policies(token, policies)
 
     @pytest.mark.parametrize(
-        "field_name, field_value, return_value, error",
+        ("field_name", "field_value", "return_value", "error"),
         [
             ("", "", True, ""),  # Good case
             # Fail a simple check

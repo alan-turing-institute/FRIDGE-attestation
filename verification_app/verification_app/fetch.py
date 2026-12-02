@@ -4,7 +4,7 @@ from kubernetes.client import CoreV1Api
 from kubernetes.client.models import V1PodList
 from kubernetes.stream import stream
 
-from .kubernetes import k8s_client
+from verification_app.kubernetes import k8s_client
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ POD_LABEL_SELECTOR = "name=guest-attest"
 
 def fetch_report(api_instance, pod: str) -> str:
     exec_command = ["/bin/sh", "-c", "cat /result.jwt"]
-    response = stream(
+    return stream(
         api_instance.connect_get_namespaced_pod_exec,
         pod.metadata.name,
         pod.metadata.namespace,
@@ -24,7 +24,6 @@ def fetch_report(api_instance, pod: str) -> str:
         stderr=False,
         tty=False,
     )
-    return response
 
 
 def get_guest_attest_pods(api_instance: CoreV1Api) -> V1PodList:
