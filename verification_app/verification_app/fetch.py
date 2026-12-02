@@ -1,5 +1,3 @@
-from typing import Any
-
 from kubernetes.client import CoreV1Api
 from kubernetes.client.models import V1NodeList, V1Pod, V1PodList
 from kubernetes.stream import stream
