@@ -1,4 +1,4 @@
-name: Run tests
+name: Run CI
 
 on:
   push:
@@ -7,11 +7,12 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  tests:
+    name: Run Python package tests
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.12"]
+        python-version: ["3.13"]
     steps:
       - uses: actions/checkout@v7
 
@@ -26,3 +27,24 @@ jobs:
       - name: Run hatch test
         working-directory: verification_app/
         run: hatch test
+
+  lint:
+    name: Run linting and static analysis
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.13"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install hatch
+        run: pipx install hatch
+
+      - name: Run hatch check
+        working-directory: verification_app/
+        run: hatch check
