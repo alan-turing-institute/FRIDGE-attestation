@@ -21,5 +21,8 @@ dependencies = [
   "regopy>=1.5.2"
 ]
 
+[project.scripts]
+verification = "verification_app.main:main"
+
 [[tool.hatch.envs.hatch-test.matrix]]
 python = ["3.12"]

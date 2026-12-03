@@ -7,7 +7,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from regopy import Interpreter
 
-import verification_app.guest_verification_app as guest_app
+from verification_app import verification
 
 # Make common dicts for mock token and key payloads
 TOKEN_HEADERS = {
@@ -142,7 +142,7 @@ class TestVerificationApp:
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
         # Run verify_signature on it
-        return_val = guest_app.verify_signature(token)
+        return_val = verification.verify_signature(token)
 
         assert return_val == return_value
 
@@ -161,7 +161,7 @@ class TestVerificationApp:
 
         # This bad token fails
         with pytest.raises(TypeError, match="Did not receive a valid token"):
-            guest_app.verify_signature(token_in)
+            verification.verify_signature(token_in)
 
     def test_read_claims_from_token(self, key_object):
         ### Test that we get the claims we expect from a token
@@ -170,17 +170,17 @@ class TestVerificationApp:
         token_payload = TOKEN_PAYLOAD
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        claims = guest_app.retrieve_claims_from_token(token)
+        claims = verification.retrieve_claims_from_token(token)
         assert claims == TOKEN_PAYLOAD
 
         # Check a nonsense string won't decode
         with pytest.raises(jwt.exceptions.DecodeError):
-            claims = guest_app.retrieve_claims_from_token("fake.fake.fake")
+            claims = verification.retrieve_claims_from_token("fake.fake.fake")
 
     def test_read_policy_correctly(self, pytestconfig):
         ### Check we get a correct dictionary from a good policy file
         policy_path = pytestconfig.rootdir / "tests" / "data" / "good_file.yaml"
-        policies = guest_app.read_policies_from_file(policy_path)
+        policies = verification.read_policies_from_file(policy_path)
 
         assert isinstance(policies, dict)
 
@@ -207,7 +207,7 @@ class TestVerificationApp:
         ### Test we read policy files correctly
         policy_path = pytestconfig.rootdir / "tests" / "data" / policy_file
         with pytest.raises(expected_error):
-            guest_app.read_policies_from_file(policy_path)
+            verification.read_policies_from_file(policy_path)
 
     @pytest.mark.parametrize(
         ("policy_type", "field_name", "field_value", "expect_pass"),
@@ -238,7 +238,7 @@ class TestVerificationApp:
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
         # Test policy on this token
-        assert guest_app.check_policies(token, policies) == expect_pass
+        assert verification.check_policies(token, policies) == expect_pass
 
     def test_check_policies_error_handling(self, key_object):
         # Get a token
@@ -249,17 +249,17 @@ class TestVerificationApp:
         policies = {"optional": {"test": "nope"}}
 
         with pytest.raises(AttributeError, match="missing a mandatory set of rules"):
-            guest_app.check_policies(token, policies)
+            verification.check_policies(token, policies)
 
         # Will pass without any payload as long as mandatory is there
         # Also passes with optional not in keyset
         policies = {"mandatory": {}}
-        guest_app.check_policies(token, policies)
+        verification.check_policies(token, policies)
 
         # Completely the wrong datatype will fail
         policies = "Policiy string"
         with pytest.raises(TypeError, match="Policies must be passed as a dictionary"):
-            guest_app.check_policies(token, policies)
+            verification.check_policies(token, policies)
 
     @pytest.mark.parametrize(
         ("field_name", "field_value", "return_value", "error"),
@@ -283,15 +283,15 @@ class TestVerificationApp:
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = guest_app.get_rego_policy_result(token, interpreter, "test")
+        results = verification.get_rego_policy_result(token, interpreter, "test")
 
         assert results["allow"] == return_value
 
         # Check the results via policy_met
-        assert guest_app.policy_met(results) == return_value
+        assert verification.policy_met(results) == return_value
 
         # And check we've captured the error corrently in the violations
-        assert error == "" or error in guest_app.get_violations(results)
+        assert error == "" or error in verification.get_violations(results)
 
     def test_missing_mandatory_field(self, key_object, interpreter):
         ### Check that the policy fails if we're missing the mandatory value
@@ -302,10 +302,10 @@ class TestVerificationApp:
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = guest_app.get_rego_policy_result(token, interpreter, "test")
+        results = verification.get_rego_policy_result(token, interpreter, "test")
 
         assert not results["allow"]
 
         # Check in-library methods
-        assert not guest_app.policy_met(results)
-        assert "Missing attestation type" in guest_app.get_violations(results)
+        assert not verification.policy_met(results)
+        assert "Missing attestation type" in verification.get_violations(results)
