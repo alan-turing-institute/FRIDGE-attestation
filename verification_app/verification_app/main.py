@@ -42,11 +42,12 @@ def main():
         logger.warning("Token failed to verify. Exiting")
         sys.exit(1)
 
-    interpreter = verification.setup_interpeter(args.rego_policy)
-    policy_results = verification.get_rego_policy_result(token, interpreter)
-    if not (verification.policy_met(policy_results)):
+    interpreter = verification.setup_interpeter(args.policy)
+    result = verification.get_rego_policy_result(token, interpreter)
+
+    if not (result.allow):
         logger.info("Token fails policies with the following violations")
-        logger.info("\n".join(verification.get_violations(policy_results)))
+        logger.info("\n".join(result.violations))
         sys.exit(1)
 
     # Then add to the node information?
