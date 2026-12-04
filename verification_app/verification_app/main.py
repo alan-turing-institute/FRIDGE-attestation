@@ -36,20 +36,12 @@ def main():
         logger.info("Token failed to verify. Exiting")
         sys.exit(1)
 
-    # Compare token to policy here.
-    if args.policy:
-        policies = verification.read_policies_from_file(args.policy)
-        if not verification.check_policies(token, policies):
-            logger.info("Token fails policies!")
-            sys.exit(1)
-
-    if args.rego_policy:
-        interpreter = verification.setup_interpeter(args.rego_policy)
-        policy_results = verification.get_rego_policy_result(token, interpreter)
-        if not (verification.policy_met(policy_results)):
-            logger.info("Token fails policies with the following violations")
-            logger.info("\n".join(verification.get_violations(policy_results)))
-            sys.exit(1)
+    interpreter = verification.setup_interpeter(args.rego_policy)
+    policy_results = verification.get_rego_policy_result(token, interpreter)
+    if not (verification.policy_met(policy_results)):
+        logger.info("Token fails policies with the following violations")
+        logger.info("\n".join(verification.get_violations(policy_results)))
+        sys.exit(1)
 
     # Then add to the node information?
 
@@ -58,11 +50,8 @@ def parse_args():
     args = argparse.ArgumentParser(description="Run the guest's verification app")
     args.add_argument("-f", "--file", default="", help="A file with a b64 coded JWT")
     args.add_argument("-s", "--string", default="", help="A JWT string input")
-    args.add_argument(
-        "-v", "--verify_signature", default=True, action="store_false", help="Use this flag to skip verification step"
-    )
-    args.add_argument("-p", "--policy", default="", help="Policy file to compare to attestation")
-    args.add_argument("-r", "--rego_policy", default="", help="Rego policy file to compare to attestation")
+    args.add_argument("-s", "--skip-signature", default=True, action="store_false", help="Skip signature verification")
+    args.add_argument("-p", "--policy", default="", help="Rego policy file to compare to attestation")
     return args.parse_args()
 
 

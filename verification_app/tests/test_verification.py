@@ -177,38 +177,6 @@ class TestVerificationApp:
         with pytest.raises(jwt.exceptions.DecodeError):
             claims = verification.retrieve_claims_from_token("fake.fake.fake")
 
-    def test_read_policy_correctly(self, pytestconfig):
-        ### Check we get a correct dictionary from a good policy file
-        policy_path = pytestconfig.rootdir / "tests" / "data" / "good_file.yaml"
-        policies = verification.read_policies_from_file(policy_path)
-
-        assert isinstance(policies, dict)
-
-        assert "mandatory" in policies
-        assert "optional" in policies
-
-        assert policies["optional"] == {"fake-entry": "not_real"}
-        assert policies["mandatory"] == {
-            "iss": "https://sharedeus2.eus2.attest.azure.net",
-            "x-ms-attestation-type": "azurevm",
-            "x-ms-azurevm-attestation-protocol-ver": "2.0",
-        }
-
-    @pytest.mark.parametrize(
-        ("policy_file", "expected_error"),
-        [
-            ("not_yaml.txt", TypeError),
-            ("empty_file.yaml", TypeError),
-            ("missing_file.yaml", FileNotFoundError),
-            ("no_mandatory.yaml", ValueError),
-        ],
-    )
-    def test_read_policy_failures(self, pytestconfig, policy_file, expected_error):
-        ### Test we read policy files correctly
-        policy_path = pytestconfig.rootdir / "tests" / "data" / policy_file
-        with pytest.raises(expected_error):
-            verification.read_policies_from_file(policy_path)
-
     @pytest.mark.parametrize(
         ("policy_type", "field_name", "field_value", "expect_pass"),
         [
