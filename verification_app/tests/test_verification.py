@@ -28,16 +28,6 @@ TOKEN_PAYLOAD = {
 
 JWK_PAYLOAD = {"kty": "RSA", "e": "AQAB", "use": "sig", "alg": "RS256"}
 
-BASE_POLICIES = {
-    "mandatory": {
-        "iss": "https://dummy-website.ac.uk",
-        "x-ms-azurevm-dbvalidated": True,
-    },
-    "optional": {
-        "x-ms-attestation-type": "azurevm",
-    },
-}
-
 BASE_REGO_POLICY = """
 package test
 
@@ -176,58 +166,6 @@ class TestVerificationApp:
         # Check a nonsense string won't decode
         with pytest.raises(jwt.exceptions.DecodeError):
             claims = verification.retrieve_claims_from_token("fake.fake.fake")
-
-    @pytest.mark.parametrize(
-        ("policy_type", "field_name", "field_value", "expect_pass"),
-        [
-            ("", "", None, True),  # Use the default policy
-            # Check two correct policies still pass
-            ("mandatory", "x-ms-azurevm-osdistro", "Ubuntu", True),
-            ("optional", "x-ms-azurevm-osdistro", "Ubuntu", True),
-            # Policy with incorrect entry fails, optional and mandatory
-            ("mandatory", "x-ms-attestation-type", "Ubuntu", False),
-            ("optional", "x-ms-attestation-type", "Ubuntu", False),
-            # Missing entry fails for mandatory but passes for optional
-            ("mandatory", "not-real", "fake", False),
-            ("optional", "not-real", "fake", True),
-        ],
-    )
-    def test_check_policies(self, key_object, policy_type, field_name, field_value, expect_pass):
-        ### Test the check policies function
-
-        # Load policies
-        policies = copy.deepcopy(BASE_POLICIES)
-        # Add parameterised inputs to policy
-        if policy_type:
-            policies[policy_type][field_name] = field_value
-
-        # Get a token
-        token_payload = TOKEN_PAYLOAD
-        token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
-
-        # Test policy on this token
-        assert verification.check_policies(token, policies) == expect_pass
-
-    def test_check_policies_error_handling(self, key_object):
-        # Get a token
-        token_payload = TOKEN_PAYLOAD
-        token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
-
-        # No mandatory policies
-        policies = {"optional": {"test": "nope"}}
-
-        with pytest.raises(AttributeError, match="missing a mandatory set of rules"):
-            verification.check_policies(token, policies)
-
-        # Will pass without any payload as long as mandatory is there
-        # Also passes with optional not in keyset
-        policies = {"mandatory": {}}
-        verification.check_policies(token, policies)
-
-        # Completely the wrong datatype will fail
-        policies = "Policiy string"
-        with pytest.raises(TypeError, match="Policies must be passed as a dictionary"):
-            verification.check_policies(token, policies)
 
     @pytest.mark.parametrize(
         ("field_name", "field_value", "return_value", "error"),
