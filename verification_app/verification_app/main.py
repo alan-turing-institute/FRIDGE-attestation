@@ -11,6 +11,7 @@ Space is left to add information to node.
 import argparse
 import logging
 import sys
+import pathlib
 
 from verification_app import verification
 
@@ -27,17 +28,18 @@ def main():
     args = parse_args()
     # Get the token
     token = ""
-    if args.string:
-        token = args.string
-    elif args.file:
-        token = read_token_from_file(args.file)
-    else:
-        logger.error("Please provide a JWT either from file (-f) or with a string (-s)")
+    if not bool(args.token) ^ bool(args.token_file):
+        logger.critical("Please provide a JWT as one of a file or a string")
         sys.exit(1)
 
+    if args.token:
+        token = args.token
+    elif args.token_file:
+        token = read_token_from_file(args.token_file)
+
     # Verify the token from signature
-    if args.verify_signature and not verification.verify_signature(token):
-        logger.info("Token failed to verify. Exiting")
+    if args.signature and not verification.verify_signature(token):
+        logger.warning("Token failed to verify. Exiting")
         sys.exit(1)
 
     interpreter = verification.setup_interpeter(args.rego_policy)
@@ -52,10 +54,11 @@ def main():
 
 def parse_args():
     args = argparse.ArgumentParser(description="Run the guest's verification app")
-    args.add_argument("-f", "--file", default="", help="A file with a b64 coded JWT")
-    args.add_argument("-s", "--string", default="", help="A JWT string input")
-    args.add_argument("-s", "--skip-signature", default=True, action="store_false", help="Skip signature verification")
-    args.add_argument("-p", "--policy", default="", help="Rego policy file to compare to attestation")
+    args.add_argument("-t", "--token", help="A JWT string input" )
+    args.add_argument("-f", "--token-file", type=pathlib.Path, help="A file with a b64 coded JWT")
+    args.add_argument("-p", "--policy", type=pathlib.Path, help="Rego policy file to compare to attestation")
+    args.add_argument("-s", "--signature", type=bool, default=True,
+                      action=argparse.BooleanOptionalAction, help="Run, or skip, signature verification")
     return args.parse_args()
 
 
