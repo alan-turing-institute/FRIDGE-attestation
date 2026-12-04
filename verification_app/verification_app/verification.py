@@ -2,8 +2,8 @@
 
 import json
 import logging
-from typing import Any
 from dataclasses import dataclass
+from typing import Any
 
 import jwt
 from regopy import Interpreter
