@@ -3,7 +3,6 @@ import logging
 from typing import Any
 
 import jwt
-import yaml
 from regopy import Interpreter
 
 logger = logging.getLogger(__name__)
@@ -39,19 +38,6 @@ def verify_signature(token) -> bool:
 def retrieve_claims_from_token(token) -> dict[Any, Any]:
     ### Get the token claims without verification
     return jwt.decode(token, options={"verify_signature": False})
-
-
-def read_policies_from_file(policy_file) -> dict[Any, Any]:
-    ### Extract policy from yaml file
-    with open(policy_file) as f:
-        policy_dict = yaml.safe_load(f)  # , Loader=yaml.FullLoader)
-    if not isinstance(policy_dict, dict):
-        error_msg = f"({policy_file} did not contain valid YAML"
-        raise TypeError(error_msg)
-    if "mandatory" not in policy_dict:
-        error_msg = "Missing mandatory policies"
-        raise ValueError(error_msg)
-    return policy_dict
 
 
 def setup_interpeter(policy_file) -> Interpreter:
