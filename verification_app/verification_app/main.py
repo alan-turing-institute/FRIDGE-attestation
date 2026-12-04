@@ -13,7 +13,7 @@ import logging
 import pathlib
 import sys
 
-from verification_app import verification
+from verification_app import fetch, verification
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +26,15 @@ def main() -> None:
     )
 
     args = parse_args()
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
     args.func(args)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument("-v", "--verbose", action="store_true")
+
     subparsers = parser.add_subparsers(help="Attestation report appraisal")
 
     parser_appraise = subparsers.add_parser("appraise", help="Appraise an attestation report JWT")
@@ -46,6 +50,9 @@ def parse_args() -> argparse.Namespace:
         help="Run, or skip, signature verification",
     )
     parser_appraise.set_defaults(func=appraise)
+
+    parser_k8s = subparsers.add_parser("k8s", help="Appraise attestation reports from a K8s cluster")
+    parser_k8s.set_defaults(func=appraise_k8s)
 
     return parser.parse_args()
 
@@ -80,6 +87,10 @@ def read_token_from_file(filename) -> str:
     ### Reads a JWT from filename
     with open(filename) as f:
         return f.read()
+
+
+def appraise_k8s(args) -> None:
+    fetch.main()
 
 
 if __name__ == "__main__":
