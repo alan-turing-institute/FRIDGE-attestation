@@ -3,11 +3,18 @@
 import json
 import logging
 from typing import Any
+from dataclasses import dataclass
 
 import jwt
 from regopy import Interpreter
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Result:
+    allow: bool
+    violations: list[str]
 
 
 def verify_signature(token) -> bool:
@@ -58,42 +65,23 @@ def get_rego_policy_result(token, interpreter, policy_package_name="attestation"
     # Convert the claims into the format required by rego
     interpreter.set_input_term(json.dumps(retrieve_claims_from_token(token)))
 
-    # Run the policy
+    # Compare the attestation report to policy
     out = interpreter.query(f"data.{policy_package_name}.result")
+    logger.debug("Rego query output: %s", out)
 
-    # Large conversion to python dict because I can't find a better way to use the output
-    return json.loads(out.node().json())["expressions"][0]
+    # Process results
+    result_node = out.expressions()[0]
+    allow = result_node["allow"].value
+    if allow:
+        violations = []
+    else:
+        violation_count = result_node["violation_count"].value
+        # Collect violations in a list
+        violations = [
+            # Strip "" from violation strings
+            result_node["violations"][i].value.strip('"')
+            for i in range(violation_count)
+        ]
+        logger.debug("Violations: %s", violations)
 
-
-def policy_met(results_dict) -> bool:
-    ### Return True if the token passed the policy, and False otherwise
-
-    return results_dict["allow"]
-
-
-def get_violations(results_dict) -> list[str]:
-    ### Return violations in a policy as a list
-
-    return results_dict["violations"]
-
-
-def check_policies(token, policy_dict) -> bool:
-    ### Check the token against our desired policies
-
-    if not isinstance(policy_dict, dict):
-        error_msg = "Policies must be passed as a dictionary"
-        raise TypeError(error_msg)
-    if "mandatory" not in policy_dict:
-        error_msg = "Policies are missing a mandatory set of rules"
-        raise AttributeError(error_msg)
-
-    # Split policies into mandatory and optional
-    mandatory_policies = policy_dict["mandatory"]
-    optional_policies = policy_dict.get("optional", {})
-
-    claims = retrieve_claims_from_token(token)
-
-    # Check all values of the policy are equivalent in the claim
-    passes_mandatory = all(claims.get(key) == val for key, val in mandatory_policies.items())
-    passes_optional = all(claims.get(key) == val for key, val in optional_policies.items() if key in claims)
-    return passes_mandatory and passes_optional
+    return Result(allow=allow, violations=violations)

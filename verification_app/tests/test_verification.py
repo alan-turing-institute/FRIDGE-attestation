@@ -33,8 +33,10 @@ package test
 
 default allow := false
 
+violation_count := count(violations)
+
 allow if {
-    count(violations) == 0
+    violation_count == 0
 }
 
 # Test mandatory string case
@@ -64,7 +66,8 @@ violations contains msg2 if {
 
 result := {
     "allow": allow,
-    "violations": violations
+    "violation_count": violation_count,
+    "violations": [value | value := violations[_]]
 }
 """
 
@@ -189,29 +192,22 @@ class TestVerificationApp:
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = verification.get_rego_policy_result(token, interpreter, "test")
+        result = verification.get_rego_policy_result(token, interpreter, "test")
 
-        assert results["allow"] == return_value
+        assert result.allow == return_value
 
-        # Check the results via policy_met
-        assert verification.policy_met(results) == return_value
-
-        # And check we've captured the error corrently in the violations
-        assert error == "" or error in verification.get_violations(results)
+        # And check we've captured the error correctly in the violations
+        assert error == "" or error in result.violations
 
     def test_missing_mandatory_field(self, key_object, interpreter):
         ### Check that the policy fails if we're missing the mandatory value
-
         token_payload = copy.deepcopy(TOKEN_PAYLOAD)
 
         token_payload.pop("x-ms-attestation-type")
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = verification.get_rego_policy_result(token, interpreter, "test")
+        result = verification.get_rego_policy_result(token, interpreter, "test")
 
-        assert not results["allow"]
-
-        # Check in-library methods
-        assert not verification.policy_met(results)
-        assert "Missing attestation type" in verification.get_violations(results)
+        assert not result.allow
+        assert "Missing attestation type" in result.violations
