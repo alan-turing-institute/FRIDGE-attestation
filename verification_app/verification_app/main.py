@@ -10,8 +10,8 @@ Space is left to add information to node.
 
 import argparse
 import logging
-import sys
 import pathlib
+import sys
 
 from verification_app import verification
 
@@ -55,11 +55,17 @@ def main():
 
 def parse_args():
     args = argparse.ArgumentParser(description="Run the guest's verification app")
-    args.add_argument("-t", "--token", help="A JWT string input" )
+    args.add_argument("-t", "--token", help="A JWT string input")
     args.add_argument("-f", "--token-file", type=pathlib.Path, help="A file with a b64 coded JWT")
     args.add_argument("-p", "--policy", type=pathlib.Path, help="Rego policy file to compare to attestation")
-    args.add_argument("-s", "--signature", type=bool, default=True,
-                      action=argparse.BooleanOptionalAction, help="Run, or skip, signature verification")
+    args.add_argument(
+        "-s",
+        "--signature",
+        type=bool,
+        default=True,
+        action=argparse.BooleanOptionalAction,
+        help="Run, or skip, signature verification",
+    )
     return args.parse_args()
 
 
