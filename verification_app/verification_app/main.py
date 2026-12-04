@@ -14,7 +14,7 @@ from verification_app import verification
 logger = logging.getLogger(__name__)
 
 
-def main():
+def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s %(levelname)s %(filename)s %(funcName)s "%(message)s"',
@@ -22,6 +22,30 @@ def main():
     )
 
     args = parse_args()
+    args.func(args)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers(help="Attestation report appraisal")
+
+    parser_appraise = subparsers.add_parser("appraise", help="Appraise an attestation report JWT")
+    parser_appraise.add_argument("-t", "--token", help="A JWT string input")
+    parser_appraise.add_argument("-f", "--token-file", type=pathlib.Path, help="A file with a b64 coded JWT")
+    parser_appraise.add_argument("-p", "--policy", type=pathlib.Path, required=True, help="Rego policy file to compare to attestation")
+    parser_appraise.add_argument(
+        "-s",
+        "--signature",
+        default=True,
+        action=argparse.BooleanOptionalAction,
+        help="Run, or skip, signature verification",
+    )
+    parser_appraise.set_defaults(func=appraise)
+
+    return parser.parse_args()
+
+
+def appraise(args) -> None:
     # Get the token
     token = ""
     if not bool(args.token) ^ bool(args.token_file):
@@ -45,27 +69,6 @@ def main():
         logger.info("Token fails policies with the following violations")
         logger.info("\n".join(result.violations))
         sys.exit(1)
-
-    # Then add to the node information?
-
-
-def parse_args():
-    args = argparse.ArgumentParser(description="Run the guest's verification app")
-    args.add_argument("-t", "--token", help="A JWT string input")
-    args.add_argument("-f", "--token-file", type=pathlib.Path, help="A file with a b64 coded JWT")
-    args.add_argument(
-        "-p", "--policy", type=pathlib.Path, required=True, help="Rego policy file to compare to attestation"
-    )
-    args.add_argument(
-        "-s",
-        "--signature",
-        default=True,
-        action=argparse.BooleanOptionalAction,
-        help="Run, or skip, signature verification",
-    )
-    return args.parse_args()
-
-
 def read_token_from_file(filename) -> str:
     ### Reads a JWT from filename
     with open(filename) as f:
