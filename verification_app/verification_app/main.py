@@ -93,23 +93,26 @@ def appraise_k8s(args) -> None:
         pods = cluster.get_guest_attest_pods(client)
         reports = cluster.fetch_reports(client, pods)
 
-    for pod, report in zip(pods.items, reports, strict=True):
-        logger.info("Considering report from node: %s", pod.spec.node_name)
+        for pod, report in zip(pods.items, reports, strict=True):
+            node = pod.spec.node_name
+            logger.info("Considering report from node: %s", node)
 
-        token = report.strip()
+            token = report.strip()
 
-        if args.signature and not verification.verify_signature(token):
-            logger.warning("Token failed to verify. Exiting")
-            sys.exit(1)
+            if args.signature and not verification.verify_signature(token):
+                logger.warning("Token failed to verify. Exiting")
+                sys.exit(1)
 
-        interpreter = verification.setup_interpeter(args.policy)
-        result = verification.get_rego_policy_result(token, interpreter)
+            interpreter = verification.setup_interpeter(args.policy)
+            result = verification.get_rego_policy_result(token, interpreter)
 
-        if result.allow:
-            logger.info("Token passes policy")
-        else:
-            logger.info("Token fails policies with the following violations")
-            logger.info("\n".join(result.violations))
+            if result.allow:
+                logger.info("Token passes policy")
+                cluster.remove_taint(client, node)
+            else:
+                logger.info("Token fails policies with the following violations")
+                logger.info("\n".join(result.violations))
+                cluster.remove_taint(client, node)
 
 
 if __name__ == "__main__":

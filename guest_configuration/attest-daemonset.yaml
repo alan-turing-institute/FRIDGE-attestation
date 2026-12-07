@@ -22,6 +22,7 @@ spec:
       containers:
         - name: guest-attest
           image: ghcr.io/alan-turing-institute/fridge-attestation:main
+          imagePullPolicy: Always
           volumeMounts:
             - name: security
               mountPath: /sys/kernel/security
