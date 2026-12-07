@@ -11,7 +11,7 @@ import sys
 
 import kubernetes
 
-from verification_app import fetch, verification
+from verification_app import cluster, verification
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +90,8 @@ def appraise_k8s(args) -> None:
     kubernetes.config.load_kube_config()
 
     with kubernetes.client.CoreV1Api() as client:
-        pods = fetch.get_guest_attest_pods(client)
-        reports = fetch.fetch_reports(client, pods)
+        pods = cluster.get_guest_attest_pods(client)
+        reports = cluster.fetch_reports(client, pods)
 
     for pod, report in zip(pods.items, reports, strict=True):
         logger.info("Considering report from node: %s", pod.spec.node_name)
