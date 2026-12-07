@@ -9,6 +9,8 @@ import logging
 import pathlib
 import sys
 
+import kubernetes
+
 from verification_app import fetch, verification
 
 logger = logging.getLogger(__name__)
@@ -72,8 +74,10 @@ def appraise(args) -> None:
     interpreter = verification.setup_interpeter(args.policy)
     result = verification.get_rego_policy_result(token, interpreter)
 
-    if not (result.allow):
-        logger.info("Token fails policies with the following violations")
+    if result.allow:
+        logger.info("Token passes policy")
+    else:
+        logger.info("Token fails policy with the following violations")
         logger.info("\n".join(result.violations))
         sys.exit(1)
 def read_token_from_file(filename) -> str:
@@ -83,21 +87,29 @@ def read_token_from_file(filename) -> str:
 
 
 def appraise_k8s(args) -> None:
-    reports = fetch.fetch_reports()
-    # print(reports)
-    token = reports[0].strip()
+    kubernetes.config.load_kube_config()
 
-    if args.signature and not verification.verify_signature(token):
-        logger.warning("Token failed to verify. Exiting")
-        sys.exit(1)
+    with kubernetes.client.CoreV1Api() as client:
+        pods = fetch.get_guest_attest_pods(client)
+        reports = fetch.fetch_reports(client, pods)
 
-    interpreter = verification.setup_interpeter(args.policy)
-    result = verification.get_rego_policy_result(token, interpreter)
+    for pod, report in zip(pods.items, reports, strict=True):
+        logger.info("Considering report from node: %s", pod.spec.node_name)
 
-    if not (result.allow):
-        logger.info("Token fails policies with the following violations")
-        logger.info("\n".join(result.violations))
-        sys.exit(1)
+        token = report.strip()
+
+        if args.signature and not verification.verify_signature(token):
+            logger.warning("Token failed to verify. Exiting")
+            sys.exit(1)
+
+        interpreter = verification.setup_interpeter(args.policy)
+        result = verification.get_rego_policy_result(token, interpreter)
+
+        if result.allow:
+            logger.info("Token passes policy")
+        else:
+            logger.info("Token fails policies with the following violations")
+            logger.info("\n".join(result.violations))
 
 
 if __name__ == "__main__":
