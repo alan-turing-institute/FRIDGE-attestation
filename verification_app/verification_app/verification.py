@@ -1,3 +1,5 @@
+"""Library containing methods for signature and rego policy verification for JWTs."""
+
 import json
 import logging
 from typing import Any
