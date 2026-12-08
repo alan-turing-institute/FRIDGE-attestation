@@ -11,14 +11,8 @@ POD_LABEL_SELECTOR = "name=guest-attest"
 
 TAINT_KEY = "FailedAttestation"
 
-BODY_TAINT = {
-    "spec": {
-        "taints": {
-            "key": TAINT_KEY,
-            "effect": "NoSchedule"
-        }
-    }
-}
+BODY_TAINT = {"spec": {"taints": {"key": TAINT_KEY, "effect": "NoSchedule"}}}
+
 
 def fetch_reports(api_client: CoreV1Api, pods: V1PodList) -> list[str]:
     reports: list[str] = []
@@ -55,31 +49,22 @@ def get_guest_attest_pods(api_client: CoreV1Api) -> V1PodList:
 
 
 def taint(api_client: CoreV1Api, node_name: str) -> None:
-    logger.info("adding taint '%s' to node %s", BODY_TAINT["spec"]["taints"]["key"],
-                node_name)
+    logger.info("adding taint '%s' to node %s", BODY_TAINT["spec"]["taints"]["key"], node_name)
     api_client.patch_node(node_name, BODY_TAINT)
 
 
 def remove_taint(api_client: CoreV1Api, node_name: str) -> None:
-    logger.info("removing taint '%s' to node %s", BODY_TAINT["spec"]["taints"]["key"],
-                node_name)
+    logger.info("removing taint '%s' to node %s", BODY_TAINT["spec"]["taints"]["key"], node_name)
 
     node = api_client.list_node(field_selector=f"metadata.name={node_name}").items[0]
     logger.debug("current taints: %s", node.spec.taints)
-    taints: dict[str,str] | None = node.spec.taints
+    taints: dict[str, str] | None = node.spec.taints
 
     # Remove "FailedAttestation" taint if it is present
     if taints:
-        taints = [
-            taint for taint in taints
-            if taint.key is not TAINT_KEY
-        ]
+        taints = [taint for taint in taints if taint.key is not TAINT_KEY]
     logger.debug("new taints: %s", taints)
 
-    body = {
-        "spec": {
-            "taints": taints
-        }
-    }
+    body = {"spec": {"taints": taints}}
 
     api_client.patch_node(node_name, body)
