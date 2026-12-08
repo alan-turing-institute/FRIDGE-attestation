@@ -1,11 +1,7 @@
 """
 guest_verification_app.py - Verify a JWT from its signature
-Right now, take in a token from a file or a string in CLI,
-Could add ability to call the AttestationClient directly to acquire own token.
-Token can be checked against a yaml policy file using the -p option pointing to the file.
-This file can contain mandatory policies that *must* be present and correct in the token,
-and *optional* policies, that if present must be correct.
-Space is left to add information to node.
+Takes in a token from a file or a string in CLI.
+Verifies against a rego policy
 """
 
 import argparse
