@@ -1,7 +1,7 @@
 import logging
 
 from kubernetes.client import CoreV1Api
-from kubernetes.client.models import V1PodList
+from kubernetes.client.models import V1NodeList, V1PodList
 from kubernetes.stream import stream
 
 logger = logging.getLogger(__name__)
@@ -12,6 +12,10 @@ POD_LABEL_SELECTOR = "name=guest-attest"
 TAINT_KEY = "FailedAttestation"
 
 TAINT_SPEC = {"key": TAINT_KEY, "effect": "NoSchedule"}
+
+
+def get_cvm_nodes(api_instance: CoreV1Api) -> V1NodeList:
+    return api_instance.list_node(label_selector=NODE_SELECTOR, watch=False)
 
 
 def fetch_reports(api_client: CoreV1Api, pods: V1PodList) -> list[str]:
@@ -62,7 +66,6 @@ def taint(api_client: CoreV1Api, node_name: str) -> None:
         taints = [TAINT_SPEC]
     logger.debug("new taints: %s", taints)
 
-
     body = {"spec": {"taints": taints}}
     api_client.patch_node(node_name, body)
 
@@ -82,6 +85,6 @@ def remove_taint(api_client: CoreV1Api, node_name: str) -> None:
     api_client.patch_node(node_name, body)
 
 
-def get_taints(api_client: CoreV1Api, node_name: str) -> dict[str,str] | None:
+def get_taints(api_client: CoreV1Api, node_name: str) -> dict[str, str] | None:
     node = api_client.list_node(field_selector=f"metadata.name={node_name}").items[0]
     return node.spec.taints

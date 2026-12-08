@@ -90,9 +90,11 @@ def appraise_k8s(args) -> None:
     kubernetes.config.load_kube_config()
 
     with kubernetes.client.CoreV1Api() as client:
+        # Appraise nodes running guest attest pods
         pods = cluster.get_guest_attest_pods(client)
         reports = cluster.fetch_reports(client, pods)
 
+        logger.info("Appraising attestion reports")
         for pod, report in zip(pods.items, reports, strict=True):
             node = pod.spec.node_name
             logger.info("Considering report from node: %s", node)
@@ -112,6 +114,15 @@ def appraise_k8s(args) -> None:
             else:
                 logger.info("Token fails policies with the following violations")
                 logger.info("\n".join(result.violations))
+                cluster.taint(client, node)
+
+        # Handle any CVM nodes not running guest attest
+        cvm_nodes = cluster.get_cvm_nodes(client)
+        guest_attest_nodes = [pod.spec.node_name for pod in pods.items]
+        logger.info("Checking for CVM nodes with no attestation client")
+        for node in cvm_nodes.items:
+            if node.metadata.name not in guest_attest_nodes:
+                logger.info("CVM node %s is not running guest attest")
                 cluster.taint(client, node)
 
 
