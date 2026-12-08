@@ -31,7 +31,9 @@ def main() -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("-p", "--policy", type=pathlib.Path, required=True, help="Rego policy file to compare to attestation")
+    parser.add_argument(
+        "-p", "--policy", type=pathlib.Path, required=True, help="Rego policy file to compare to attestation"
+    )
     parser.add_argument(
         "-s",
         "--signature",
