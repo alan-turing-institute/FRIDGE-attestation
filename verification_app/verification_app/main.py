@@ -100,8 +100,9 @@ def appraise_k8s(args) -> None:
             token = report.strip()
 
             if args.signature and not verification.verify_signature(token):
-                logger.warning("Token failed to verify. Exiting")
-                sys.exit(1)
+                logger.warning("Token failed to verify")
+                cluster.taint(client, node)
+                continue
 
             interpreter = verification.setup_interpeter(args.policy)
             result = verification.get_rego_policy_result(token, interpreter)
