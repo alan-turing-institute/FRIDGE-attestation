@@ -105,14 +105,13 @@ def appraise_k8s(args) -> None:
 
             interpreter = verification.setup_interpeter(args.policy)
             result = verification.get_rego_policy_result(token, interpreter)
-
             if result.allow:
                 logger.info("Token passes policy")
                 cluster.remove_taint(client, node)
             else:
                 logger.info("Token fails policies with the following violations")
                 logger.info("\n".join(result.violations))
-                cluster.remove_taint(client, node)
+                cluster.taint(client, node)
 
 
 if __name__ == "__main__":
