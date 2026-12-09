@@ -22,7 +22,7 @@ def fetch_reports(api_client: CoreV1Api, pods: V1PodList) -> list[str]:
     reports: list[str] = []
     for pod in pods.items:
         logger.info(
-            "guest-attest pod %s on node node %s found in namespace %s",
+            "guest-attest pod %s on node %s found in namespace %s",
             pod.spec.node_name,
             pod.metadata.name,
             pod.metadata.namespace,
@@ -71,7 +71,7 @@ def taint(api_client: CoreV1Api, node_name: str) -> None:
 
 
 def remove_taint(api_client: CoreV1Api, node_name: str) -> None:
-    logger.info("removing taint '%s' to node %s", TAINT_KEY, node_name)
+    logger.info("removing taint '%s' from node %s", TAINT_KEY, node_name)
 
     taints = get_taints(api_client, node_name)
     logger.debug("current taints: %s", taints)

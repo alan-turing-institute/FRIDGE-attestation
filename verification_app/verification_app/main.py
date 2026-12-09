@@ -82,6 +82,8 @@ def appraise(args) -> None:
         logger.info("Token fails policy with the following violations")
         logger.info("\n".join(result.violations))
         sys.exit(1)
+
+
 def read_token_from_file(filename) -> str:
     ### Reads a JWT from filename
     with open(filename) as f:
@@ -96,7 +98,7 @@ def appraise_k8s(args) -> None:
         pods = cluster.get_guest_attest_pods(client)
         reports = cluster.fetch_reports(client, pods)
 
-        logger.info("Appraising attestion reports")
+        logger.info("Appraising attestation reports")
         for pod, report in zip(pods.items, reports, strict=True):
             node = pod.spec.node_name
             logger.info("Considering report from node: %s", node)
