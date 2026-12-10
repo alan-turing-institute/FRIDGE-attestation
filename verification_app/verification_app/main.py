@@ -59,7 +59,6 @@ def parse_args():
     args.add_argument(
         "-s",
         "--signature",
-        type=bool,
         default=True,
         action=argparse.BooleanOptionalAction,
         help="Run, or skip, signature verification",
