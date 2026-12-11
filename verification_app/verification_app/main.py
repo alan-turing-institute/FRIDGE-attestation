@@ -6,6 +6,7 @@ Verifies against a rego policy
 
 import argparse
 import logging
+import pathlib
 import sys
 
 from verification_app import verification
@@ -23,46 +24,45 @@ def main():
     args = parse_args()
     # Get the token
     token = ""
-    if args.string:
-        token = args.string
-    elif args.file:
-        token = read_token_from_file(args.file)
-    else:
-        logger.error("Please provide a JWT either from file (-f) or with a string (-s)")
+    if not bool(args.token) ^ bool(args.token_file):
+        logger.critical("Please provide a JWT as one of a file or a string")
         sys.exit(1)
+
+    if args.token:
+        token = args.token
+    elif args.token_file:
+        token = read_token_from_file(args.token_file)
 
     # Verify the token from signature
-    if args.verify_signature and not verification.verify_signature(token):
-        logger.info("Token failed to verify. Exiting")
+    if args.signature and not verification.verify_signature(token):
+        logger.warning("Token failed to verify. Exiting")
         sys.exit(1)
 
-    # Compare token to policy here.
-    if args.policy:
-        policies = verification.read_policies_from_file(args.policy)
-        if not verification.check_policies(token, policies):
-            logger.info("Token fails policies!")
-            sys.exit(1)
+    interpreter = verification.setup_interpeter(args.policy)
+    result = verification.get_rego_policy_result(token, interpreter)
 
-    if args.rego_policy:
-        interpreter = verification.setup_interpeter(args.rego_policy)
-        policy_results = verification.get_rego_policy_result(token, interpreter)
-        if not (verification.policy_met(policy_results)):
-            logger.info("Token fails policies with the following violations")
-            logger.info("\n".join(verification.get_violations(policy_results)))
-            sys.exit(1)
+    if not (result.allow):
+        logger.info("Token fails policies with the following violations")
+        logger.info("\n".join(result.violations))
+        sys.exit(1)
 
     # Then add to the node information?
 
 
 def parse_args():
     args = argparse.ArgumentParser(description="Run the guest's verification app")
-    args.add_argument("-f", "--file", default="", help="A file with a b64 coded JWT")
-    args.add_argument("-s", "--string", default="", help="A JWT string input")
+    args.add_argument("-t", "--token", help="A JWT string input")
+    args.add_argument("-f", "--token-file", type=pathlib.Path, help="A file with a b64 coded JWT")
     args.add_argument(
-        "-v", "--verify_signature", default=True, action="store_false", help="Use this flag to skip verification step"
+        "-p", "--policy", type=pathlib.Path, required=True, help="Rego policy file to compare to attestation"
     )
-    args.add_argument("-p", "--policy", default="", help="Policy file to compare to attestation")
-    args.add_argument("-r", "--rego_policy", default="", help="Rego policy file to compare to attestation")
+    args.add_argument(
+        "-s",
+        "--signature",
+        default=True,
+        action=argparse.BooleanOptionalAction,
+        help="Run, or skip, signature verification",
+    )
     return args.parse_args()
 
 

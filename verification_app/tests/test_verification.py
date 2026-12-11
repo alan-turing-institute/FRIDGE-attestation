@@ -28,23 +28,15 @@ TOKEN_PAYLOAD = {
 
 JWK_PAYLOAD = {"kty": "RSA", "e": "AQAB", "use": "sig", "alg": "RS256"}
 
-BASE_POLICIES = {
-    "mandatory": {
-        "iss": "https://dummy-website.ac.uk",
-        "x-ms-azurevm-dbvalidated": True,
-    },
-    "optional": {
-        "x-ms-attestation-type": "azurevm",
-    },
-}
-
 BASE_REGO_POLICY = """
 package test
 
 default allow := false
 
+violation_count := count(violations)
+
 allow if {
-    count(violations) == 0
+    violation_count == 0
 }
 
 # Test mandatory string case
@@ -74,7 +66,8 @@ violations contains msg2 if {
 
 result := {
     "allow": allow,
-    "violations": violations
+    "violation_count": violation_count,
+    "violations": [value | value := violations[_]]
 }
 """
 
@@ -177,90 +170,6 @@ class TestVerificationApp:
         with pytest.raises(jwt.exceptions.DecodeError):
             claims = verification.retrieve_claims_from_token("fake.fake.fake")
 
-    def test_read_policy_correctly(self, pytestconfig):
-        ### Check we get a correct dictionary from a good policy file
-        policy_path = pytestconfig.rootdir / "tests" / "data" / "good_file.yaml"
-        policies = verification.read_policies_from_file(policy_path)
-
-        assert isinstance(policies, dict)
-
-        assert "mandatory" in policies
-        assert "optional" in policies
-
-        assert policies["optional"] == {"fake-entry": "not_real"}
-        assert policies["mandatory"] == {
-            "iss": "https://sharedeus2.eus2.attest.azure.net",
-            "x-ms-attestation-type": "azurevm",
-            "x-ms-azurevm-attestation-protocol-ver": "2.0",
-        }
-
-    @pytest.mark.parametrize(
-        ("policy_file", "expected_error"),
-        [
-            ("not_yaml.txt", TypeError),
-            ("empty_file.yaml", TypeError),
-            ("missing_file.yaml", FileNotFoundError),
-            ("no_mandatory.yaml", ValueError),
-        ],
-    )
-    def test_read_policy_failures(self, pytestconfig, policy_file, expected_error):
-        ### Test we read policy files correctly
-        policy_path = pytestconfig.rootdir / "tests" / "data" / policy_file
-        with pytest.raises(expected_error):
-            verification.read_policies_from_file(policy_path)
-
-    @pytest.mark.parametrize(
-        ("policy_type", "field_name", "field_value", "expect_pass"),
-        [
-            ("", "", None, True),  # Use the default policy
-            # Check two correct policies still pass
-            ("mandatory", "x-ms-azurevm-osdistro", "Ubuntu", True),
-            ("optional", "x-ms-azurevm-osdistro", "Ubuntu", True),
-            # Policy with incorrect entry fails, optional and mandatory
-            ("mandatory", "x-ms-attestation-type", "Ubuntu", False),
-            ("optional", "x-ms-attestation-type", "Ubuntu", False),
-            # Missing entry fails for mandatory but passes for optional
-            ("mandatory", "not-real", "fake", False),
-            ("optional", "not-real", "fake", True),
-        ],
-    )
-    def test_check_policies(self, key_object, policy_type, field_name, field_value, expect_pass):
-        ### Test the check policies function
-
-        # Load policies
-        policies = copy.deepcopy(BASE_POLICIES)
-        # Add parameterised inputs to policy
-        if policy_type:
-            policies[policy_type][field_name] = field_value
-
-        # Get a token
-        token_payload = TOKEN_PAYLOAD
-        token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
-
-        # Test policy on this token
-        assert verification.check_policies(token, policies) == expect_pass
-
-    def test_check_policies_error_handling(self, key_object):
-        # Get a token
-        token_payload = TOKEN_PAYLOAD
-        token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
-
-        # No mandatory policies
-        policies = {"optional": {"test": "nope"}}
-
-        with pytest.raises(AttributeError, match="missing a mandatory set of rules"):
-            verification.check_policies(token, policies)
-
-        # Will pass without any payload as long as mandatory is there
-        # Also passes with optional not in keyset
-        policies = {"mandatory": {}}
-        verification.check_policies(token, policies)
-
-        # Completely the wrong datatype will fail
-        policies = "Policiy string"
-        with pytest.raises(TypeError, match="Policies must be passed as a dictionary"):
-            verification.check_policies(token, policies)
-
     @pytest.mark.parametrize(
         ("field_name", "field_value", "return_value", "error"),
         [
@@ -283,29 +192,22 @@ class TestVerificationApp:
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = verification.get_rego_policy_result(token, interpreter, "test")
+        result = verification.get_rego_policy_result(token, interpreter, "test")
 
-        assert results["allow"] == return_value
+        assert result.allow == return_value
 
-        # Check the results via policy_met
-        assert verification.policy_met(results) == return_value
-
-        # And check we've captured the error corrently in the violations
-        assert error == "" or error in verification.get_violations(results)
+        # And check we've captured the error correctly in the violations
+        assert error == "" or error in result.violations
 
     def test_missing_mandatory_field(self, key_object, interpreter):
         ### Check that the policy fails if we're missing the mandatory value
-
         token_payload = copy.deepcopy(TOKEN_PAYLOAD)
 
         token_payload.pop("x-ms-attestation-type")
 
         token = temp_token(key_object.private_key, token_payload, TOKEN_HEADERS)
 
-        results = verification.get_rego_policy_result(token, interpreter, "test")
+        result = verification.get_rego_policy_result(token, interpreter, "test")
 
-        assert not results["allow"]
-
-        # Check in-library methods
-        assert not verification.policy_met(results)
-        assert "Missing attestation type" in verification.get_violations(results)
+        assert not result.allow
+        assert "Missing attestation type" in result.violations
