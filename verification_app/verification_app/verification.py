@@ -62,8 +62,11 @@ def setup_interpeter(policy_file) -> Interpreter:
 def get_rego_policy_result(token, interpreter, policy_package_name="attestation") -> dict[Any, Any]:
     ### Get the results from a rego policy applied to our token
 
-    # Convert the claims into the format required by rego
-    interpreter.set_input_term(json.dumps(retrieve_claims_from_token(token)))
+    # Collect claims from JWT
+    claims = retrieve_claims_from_token(token)
+    logger.debug("Token claims: %s", claims)
+    # Set claims as Rego input
+    interpreter.set_input_term(json.dumps(claims))
 
     # Compare the attestation report to policy
     out = interpreter.query(f"data.{policy_package_name}.result")

@@ -13,11 +13,16 @@ spec:
         name: guest-attest
     spec:
       restartPolicy: Always
+      tolerations:
+        - key: FailedAttestation
+          operator: Exists
+          effect: NoSchedule
       nodeSelector:
         kubernetes.azure.com/security-type: ConfidentialVM  # label given to CVM nodes by AKS
       containers:
         - name: guest-attest
           image: ghcr.io/alan-turing-institute/fridge-attestation:main
+          imagePullPolicy: Always
           volumeMounts:
             - name: security
               mountPath: /sys/kernel/security
